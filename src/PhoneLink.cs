@@ -6,7 +6,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 
-namespace PhoneMouse
+namespace phuse
 {
     /// <summary>
     /// Kết nối tới một điện thoại: đẩy server lên máy, mở "adb shell" và ghi HID report vào stdin.
@@ -14,7 +14,7 @@ namespace PhoneMouse
     /// </summary>
     class PhoneLink : IDisposable
     {
-        const string RemoteJar = "/data/local/tmp/phonemouse.jar";
+        const string RemoteJar = "/data/local/tmp/phuse.jar";
 
         readonly Queue<byte[]> queue = new Queue<byte[]>();
         readonly object gate = new object();

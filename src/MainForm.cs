@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace PhoneMouse
+namespace phuse
 {
     class MainForm : Form
     {
@@ -16,6 +16,9 @@ namespace PhoneMouse
         readonly Button refreshButton = new Button();
         readonly Button addressButton = new Button();
         readonly Button pairButton = new Button();
+        readonly Button mirrorButton = new Button();
+        readonly CheckBox screenOffBox = new CheckBox();
+        readonly Mirror mirror = new Mirror();
         readonly ComboBox sideBox = new ComboBox();
         readonly TrackBar speedBar = new TrackBar();
         readonly Label speedLabel = new Label();
@@ -31,19 +34,26 @@ namespace PhoneMouse
         string wanted;          // serial cần tự kết nối lại sau khi bị đứt
         bool wantedKeyboard;
 
-        public MainForm()
+        readonly NotifyIcon tray = new NotifyIcon();
+        ToolStripMenuItem trayDisconnect, trayStartup;
+        bool startHidden, exiting;
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        public MainForm(bool hidden)
         {
-            Text = "PhoneMouse - Chia sẻ chuột với Android";
+            startHidden = hidden;
+            Text = "phuse - Chia sẻ chuột với Android";
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(640, 470);
-            MinimumSize = new Size(656, 480);
+            ClientSize = new Size(640, 510);
+            MinimumSize = new Size(656, 520);
             StartPosition = FormStartPosition.CenterScreen;
 
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(10) };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -65,18 +75,21 @@ namespace PhoneMouse
 
             var buttons = Row();
             Setup(connectButton, "Kết nối", (s, e) => ConnectSelected());
-            Setup(disconnectButton, "Ngắt", (s, e) =>
-            {
-                wanted = null;
-                Log.Write("Người dùng bấm Ngắt");
-                Disconnect("Đã ngắt kết nối.");
-                UpdateButtons();
-            });
+            Setup(disconnectButton, "Ngắt", (s, e) => DisconnectByUser());
             Setup(refreshButton, "Làm mới", (s, e) => RefreshDevices());
             Setup(addressButton, "Thêm theo IP...", (s, e) => AddByAddress());
             Setup(pairButton, "Ghép nối Wi-Fi...", (s, e) => Pair());
             buttons.Controls.AddRange(new Control[] { connectButton, disconnectButton, refreshButton, addressButton, pairButton });
             root.Controls.Add(buttons);
+
+            var screenRow = Row();
+            Setup(mirrorButton, "Xem màn hình", (s, e) => ViewScreen());
+            screenOffBox.Text = "Tắt màn hình điện thoại khi xem";
+            screenOffBox.AutoSize = true;
+            screenOffBox.Margin = new Padding(10, 7, 3, 0);
+            screenOffBox.CheckedChanged += (s, e) => Settings.Set("screenOff", screenOffBox.Checked);
+            screenRow.Controls.AddRange(new Control[] { mirrorButton, screenOffBox });
+            root.Controls.Add(screenRow);
 
             var options = Row();
             options.Controls.Add(new Label { Text = "Điện thoại nằm bên", AutoSize = true, Margin = new Padding(3, 8, 3, 0) });
@@ -88,6 +101,7 @@ namespace PhoneMouse
             {
                 router.ToPc();
                 router.Side = (Side)sideBox.SelectedIndex;
+                Settings.Set("side", sideBox.SelectedIndex);
             };
             options.Controls.Add(sideBox);
             options.Controls.Add(new Label { Text = "Tốc độ", AutoSize = true, Margin = new Padding(15, 8, 3, 0) });
@@ -101,6 +115,7 @@ namespace PhoneMouse
             {
                 router.Sensitivity = speedBar.Value / 10.0;
                 speedLabel.Text = router.Sensitivity.ToString("0.0") + "x";
+                Settings.Set("speed", speedBar.Value);
             };
             options.Controls.Add(speedBar);
             speedLabel.Text = "1.0x";
@@ -110,11 +125,16 @@ namespace PhoneMouse
             edgeBox.Text = "Chuyển khi chạm mép màn hình";
             edgeBox.Checked = true;
             edgeBox.AutoSize = true;
-            edgeBox.CheckedChanged += (s, e) => router.EdgeSwitch = edgeBox.Checked;
+            edgeBox.CheckedChanged += (s, e) =>
+            {
+                router.EdgeSwitch = edgeBox.Checked;
+                Settings.Set("edge", edgeBox.Checked);
+            };
             options.Controls.Add(edgeBox);
             keyboardBox.Text = "Chia sẻ cả bàn phím (áp dụng khi kết nối)";
             keyboardBox.Checked = true;
             keyboardBox.AutoSize = true;
+            keyboardBox.CheckedChanged += (s, e) => Settings.Set("keyboard", keyboardBox.Checked);
             options.Controls.Add(keyboardBox);
             root.Controls.Add(options);
 
@@ -139,14 +159,152 @@ namespace PhoneMouse
 
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
+            mirror.Failed += reason =>
+            {
+                if (IsHandleCreated && !IsDisposed)
+                    BeginInvoke((Action)(() => status.Text = "Xem màn hình bị lỗi: " + reason));
+            };
+
+            LoadSettings();
+            SetupTray();
+
             timer.Interval = 3000;
             timer.Tick += (s, e) => RefreshDevices();
-            Shown += (s, e) =>
+            Shown += (s, e) => { if (!timer.Enabled) Begin(); };
+            UpdateButtons();
+        }
+
+        void Begin()
+        {
+            status.Text = wanted != null
+                ? "Đang chờ điện thoại dùng lần trước để tự kết nối... Bấm Ngắt nếu không muốn."
+                : "Cắm cáp USB (đã bật Gỡ lỗi USB) hoặc dùng Gỡ lỗi không dây, rồi chọn máy và bấm Kết nối.";
+            timer.Start();
+            RefreshDevices();
+        }
+
+        void LoadSettings()
+        {
+            sideBox.SelectedIndex = Settings.GetInt("side", (int)Side.Right, 0, 3);
+            router.Side = (Side)sideBox.SelectedIndex;
+            speedBar.Value = Settings.GetInt("speed", 10, speedBar.Minimum, speedBar.Maximum);
+            edgeBox.Checked = Settings.GetBool("edge", true);
+            keyboardBox.Checked = Settings.GetBool("keyboard", true);
+            screenOffBox.Checked = Settings.GetBool("screenOff", false);
+
+            // coi máy dùng lần trước như vừa bị đứt: vòng tự kết nối lại sẽ lo phần còn lại
+            string last = Settings.Get("device", "");
+            if (last.Length > 0)
             {
-                status.Text = "Cắm cáp USB (đã bật Gỡ lỗi USB) hoặc dùng Gỡ lỗi không dây, rồi chọn máy và bấm Kết nối.";
-                timer.Start();
-                RefreshDevices();
+                wanted = last;
+                wantedKeyboard = Settings.GetBool("deviceKeyboard", true);
+            }
+        }
+
+        void SetupTray()
+        {
+            var menu = new ContextMenuStrip();
+            var open = menu.Items.Add("Mở phuse", null, (s, e) => Restore());
+            open.Font = new Font(open.Font, FontStyle.Bold);
+            trayDisconnect = (ToolStripMenuItem)menu.Items.Add("Ngắt kết nối", null, (s, e) => DisconnectByUser());
+            trayStartup = (ToolStripMenuItem)menu.Items.Add("Chạy cùng Windows", null, (s, e) => ToggleStartup());
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Thoát", null, (s, e) =>
+            {
+                exiting = true;
+                Close();
+            });
+            menu.Opening += (s, e) =>
+            {
+                trayDisconnect.Enabled = disconnectButton.Enabled;
+                trayStartup.Checked = StartsWithWindows();
             };
+
+            tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            tray.Text = "phuse";
+            tray.ContextMenuStrip = menu;
+            tray.DoubleClick += (s, e) => Restore();
+            tray.Visible = true;
+        }
+
+        static string StartupCommand
+        {
+            get { return "\"" + Application.ExecutablePath + "\" " + Program.TrayArgument; }
+        }
+
+        static bool StartsWithWindows()
+        {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKey))
+                return key != null && StartupCommand.Equals(key.GetValue("phuse") as string, StringComparison.OrdinalIgnoreCase);
+        }
+
+        void ToggleStartup()
+        {
+            bool enabled = StartsWithWindows();
+            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (enabled) key.DeleteValue("phuse", false);
+                else key.SetValue("phuse", StartupCommand);
+            }
+        }
+
+        /// <summary>Gọi từ luồng nền khi người dùng mở phuse lần nữa.</summary>
+        public void RequestRestore()
+        {
+            if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)Restore);
+        }
+
+        void Restore()
+        {
+            Visible = true;
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
+        void HideToTray()
+        {
+            Hide();
+            if (Settings.GetBool("trayHintShown", false)) return;
+            Settings.Set("trayHintShown", true);
+            tray.ShowBalloonTip(4000, "phuse vẫn đang chạy",
+                "Bấm đúp biểu tượng ở khay để mở lại, chuột phải để thoát.", ToolTipIcon.Info);
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (startHidden)
+            {
+                startHidden = false;
+                value = false;
+                CreateHandle();
+                BeginInvoke((Action)Begin);
+            }
+            base.SetVisibleCore(value);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState == FormWindowState.Minimized && Visible) HideToTray();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            // nút X chỉ thu xuống khay; tắt máy hay Task Manager thì thoát thật
+            if (!exiting && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                HideToTray();
+            }
+            base.OnFormClosing(e);
+        }
+
+        void DisconnectByUser()
+        {
+            wanted = null;
+            Settings.Set("device", ""); // lần mở sau không tự kết nối nữa
+            Log.Write("Người dùng bấm Ngắt");
+            Disconnect("Đã ngắt kết nối.");
             UpdateButtons();
         }
 
@@ -176,6 +334,7 @@ namespace PhoneMouse
                                     !(connected && router.Link.Device.Serial == d.Serial);
             disconnectButton.Enabled = !busy && (connected || wanted != null);
             addressButton.Enabled = pairButton.Enabled = !busy;
+            mirrorButton.Enabled = !busy && d != null && (d.Ready || d.State == "found");
         }
 
         async void RefreshDevices()
@@ -237,10 +396,51 @@ namespace PhoneMouse
             ConnectTo(d, keyboardBox.Checked, false);
         }
 
+        /// <summary>Điện thoại mới tìm thấy trong mạng thì phải "adb connect" trước. Chạy ở luồng nền.</summary>
+        static Device Ensure(Device d)
+        {
+            if (d.State != "found") return d;
+            string output = Adb.Run("connect " + d.Serial);
+            Device ready = Adb.ParseDevices(Adb.Run("devices -l")).Find(x => x.Serial == d.Serial && x.Ready);
+            if (ready == null)
+                throw new System.IO.IOException(output + "\nNếu là lần đầu, hãy bấm \"Ghép nối Wi-Fi...\" trước.");
+            return ready;
+        }
+
+        async void ViewScreen()
+        {
+            Device d = Selected;
+            if (busy || d == null) return;
+            SetBusy(true, "Đang mở màn hình " + d.Name + "...");
+            try
+            {
+                Device target = await Task.Run(() => Ensure(d));
+                mirror.Open(target, screenOffBox.Checked);
+                status.Text = "Màn hình " + d.Name + " mở ở cửa sổ riêng. Đóng cửa sổ đó để dừng xem.";
+            }
+            catch (Exception ex)
+            {
+                status.Text = "Không mở được màn hình.";
+                Log.Write("Xem màn hình thất bại " + d.Serial + ": " + ex.Message);
+                MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                SetBusy(false, null);
+                RefreshDevices();
+            }
+        }
+
         void Reconnect(List<Device> devices)
         {
             if (wanted == null || busy || router.Link != null) return;
             Device d = devices.Find(x => x.Serial == wanted && (x.Ready || x.State == "found"));
+            if (d == null && Prompt.IsAddress(wanted))
+            {
+                // Gỡ lỗi không dây đổi cổng mỗi lần bật lại: tìm theo IP
+                string host = wanted.Substring(0, wanted.IndexOf(':') + 1);
+                d = devices.Find(x => x.State == "found" && x.Serial.StartsWith(host));
+            }
             if (d != null) ConnectTo(d, wantedKeyboard, true);
             else if (Prompt.IsAddress(wanted))
             {
@@ -256,21 +456,12 @@ namespace PhoneMouse
             try
             {
                 Disconnect(null);
-                PhoneLink link = await Task.Run(() =>
-                {
-                    Device target = d;
-                    if (d.State == "found")
-                    {
-                        string output = Adb.Run("connect " + d.Serial);
-                        target = Adb.ParseDevices(Adb.Run("devices -l")).Find(x => x.Serial == d.Serial && x.Ready);
-                        if (target == null)
-                            throw new System.IO.IOException(output + "\nNếu là lần đầu, hãy bấm \"Ghép nối Wi-Fi...\" trước.");
-                    }
-                    return PhoneLink.Connect(target, keyboard);
-                });
+                PhoneLink link = await Task.Run(() => PhoneLink.Connect(Ensure(d), keyboard));
                 link.Lost += OnLost;
                 router.Link = link;
                 wanted = null;
+                Settings.Set("device", link.Device.Serial);
+                Settings.Set("deviceKeyboard", link.Keyboard);
                 Log.Write((automatic ? "Đã tự kết nối lại " : "Đã kết nối ") + link.Device.Name + " " + link.Device.Serial);
                 if (link.IsClosed) OnLost(link); // đứt ngay trong lúc đang kết nối
                 status.Text = "Đã kết nối " + link.Device.Name + ". Đưa chuột qua mép đã chọn để sang điện thoại; " +
@@ -379,6 +570,8 @@ namespace PhoneMouse
             router.Dispose();
             if (link != null) link.Dispose();
             banner.Dispose();
+            mirror.Dispose();
+            tray.Dispose();
             base.OnFormClosed(e);
         }
     }

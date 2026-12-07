@@ -39,9 +39,9 @@ public final class MouseServer {
 
     public static void main(String[] args) {
         boolean withKeyboard = args.length > 0 && "keyboard".equals(args[0]);
-        try (FileOutputStream mouse = create("PhoneMouse Mouse", 0x0001, MOUSE_DESC);
+        try (FileOutputStream mouse = create("phuse Mouse", 0x0001, MOUSE_DESC);
              FileOutputStream keyboard = withKeyboard
-                     ? create("PhoneMouse Keyboard", 0x0002, KEYBOARD_DESC) : null) {
+                     ? create("phuse Keyboard", 0x0002, KEYBOARD_DESC) : null) {
             System.out.println("READY");
             System.out.flush();
 

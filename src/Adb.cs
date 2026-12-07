@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace PhoneMouse
+namespace phuse
 {
     /// <summary>Một dòng trong danh sách điện thoại.</summary>
     class Device

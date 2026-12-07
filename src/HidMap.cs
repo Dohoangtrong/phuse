@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace PhoneMouse
+namespace phuse
 {
     /// <summary>Đổi mã phím Windows (virtual key) sang mã HID.</summary>
     static class HidMap

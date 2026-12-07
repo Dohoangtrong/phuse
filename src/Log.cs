@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Text;
 
-namespace PhoneMouse
+namespace phuse
 {
-    /// <summary>Nhật ký phonemouse.log cạnh chương trình, để biết vì sao mất kết nối.</summary>
+    /// <summary>Nhật ký phuse.log cạnh chương trình, để biết vì sao mất kết nối.</summary>
     static class Log
     {
         static readonly object gate = new object();
-        static readonly string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "phonemouse.log");
+        static readonly string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "phuse.log");
 
         public static void Write(string message)
         {

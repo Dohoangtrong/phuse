@@ -1,13 +1,17 @@
-PhoneMouse - dùng chung chuột/bàn phím giữa máy tính và điện thoại Android
+phuse - dùng chung chuột/bàn phím giữa máy tính và điện thoại Android
 
 CHẠY
-  Giải nén cả thư mục, rồi mở PhoneMouse.exe.
+  Giải nén cả thư mục, rồi mở phuse.exe.
   Không mở trực tiếp trong file zip. Không tách riêng các file.
   Nếu Windows cảnh báo: bấm "More info" > "Run anyway".
 
 YÊU CẦU
   Windows 10/11, điện thoại Android 9 trở lên.
   Không cần cài app lên điện thoại, không cần root.
+
+XEM MÀN HÌNH
+  Chọn máy > "Xem màn hình". Đóng cửa sổ đó để dừng.
+  Muốn gõ tiếng Việt trong cửa sổ này: tắt Unikey, dùng bộ gõ của điện thoại.
 
 CHUẨN BỊ ĐIỆN THOẠI (một lần)
   1. Cài đặt > Giới thiệu điện thoại > bấm "Số bản dựng" 7 lần.
@@ -27,3 +31,6 @@ DÙNG
   Chọn máy > "Kết nối".
   Chọn "Điện thoại nằm bên" nào, rồi đưa chuột vượt qua mép đó để sang điện thoại.
   Đẩy chuột ngược lại để về máy tính, hoặc bấm Ctrl + Alt + S.
+  Đóng cửa sổ thì app vẫn chạy ở khay hệ thống (góc phải thanh taskbar).
+  Chuột phải biểu tượng để Thoát hoặc bật "Chạy cùng Windows".
+  Lần mở sau tự kết nối máy dùng gần nhất; bấm "Ngắt" nếu không muốn.

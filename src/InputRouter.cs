@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace PhoneMouse
+namespace phuse
 {
     enum Side { Left, Right, Top, Bottom }
 
