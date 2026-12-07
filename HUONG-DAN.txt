@@ -1,0 +1,29 @@
+PhoneMouse - dùng chung chuột/bàn phím giữa máy tính và điện thoại Android
+
+CHẠY
+  Giải nén cả thư mục, rồi mở PhoneMouse.exe.
+  Không mở trực tiếp trong file zip. Không tách riêng các file.
+  Nếu Windows cảnh báo: bấm "More info" > "Run anyway".
+
+YÊU CẦU
+  Windows 10/11, điện thoại Android 9 trở lên.
+  Không cần cài app lên điện thoại, không cần root.
+
+CHUẨN BỊ ĐIỆN THOẠI (một lần)
+  1. Cài đặt > Giới thiệu điện thoại > bấm "Số bản dựng" 7 lần.
+  2. Cài đặt > Tuỳ chọn nhà phát triển > bật "Gỡ lỗi USB".
+  3. Máy Xiaomi/Redmi/POCO: bật thêm "Gỡ lỗi USB (Cài đặt bảo mật)" nếu chuột không bấm được.
+
+KẾT NỐI BẰNG USB
+  Cắm cáp, bấm "Cho phép" trên điện thoại.
+  Nếu máy không hiện trong danh sách, cài driver USB của hãng điện thoại.
+
+KẾT NỐI BẰNG WI-FI (Android 11 trở lên, cùng mạng với máy tính)
+  1. Bật "Gỡ lỗi không dây" > "Ghép nối thiết bị bằng mã ghép nối".
+  2. Trên app bấm "Ghép nối Wi-Fi...", nhập IP:cổng và mã 6 số (chỉ lần đầu).
+  3. Nếu máy không hiện, bấm "Thêm theo IP..." với IP:cổng ở màn hình Gỡ lỗi không dây.
+
+DÙNG
+  Chọn máy > "Kết nối".
+  Chọn "Điện thoại nằm bên" nào, rồi đưa chuột vượt qua mép đó để sang điện thoại.
+  Đẩy chuột ngược lại để về máy tính, hoặc bấm Ctrl + Alt + S.

@@ -1,0 +1,5 @@
+# File sinh ra khi build / chạy
+obj/
+out/
+PhoneMouse.zip
+*.log
